@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>RIYA AI - SMART TRADING TERMINAL</title>
+    <style>
+        :root { --glow: #00e5ff; --accent: #ff007b; --bg: #050505; }
+        body { background: var(--bg); color: #e0e0e0; font-family: 'Orbitron', sans-serif; margin: 0; text-align: center; overflow-x: hidden; }
+        
+        .header { padding: 15px; background: rgba(20, 20, 20, 0.9); border-bottom: 2px solid #333; box-shadow: 0 0 20px var(--glow); display: flex; justify-content: space-around; align-items: center; }
+        .header h2 { margin: 0; color: var(--glow); font-size: 20px; letter-spacing: 2px; }
+
+        /* Glowing Animated Sphere */
+        .riya-sphere {
+            width: 150px; height: 150px;
+            background: radial-gradient(circle, #fff, var(--glow), var(--accent));
+            border-radius: 50%;
+            margin: 30px auto;
+            box-shadow: 0 0 50px var(--glow), inset 0 0 20px #fff;
+            animation: pulse 2s infinite alternate;
+        }
+
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 30px var(--glow); }
+            100% { transform: scale(1.1); box-shadow: 0 0 60px var(--accent); }
+        }
+
+        .status-box { font-size: 18px; color: #00ffcc; margin: 15px; font-weight: bold; min-height: 40px; }
+
+        .control-panel { display: flex; justify-content: center; gap: 15px; padding: 20px; background: #111; border-radius: 12px; width: 90%; margin: 0 auto 20px; border: 1px solid #333; }
+        select { padding: 12px; background: #1a1a1a; color: #fff; border: 1px solid var(--glow); border-radius: 5px; cursor: pointer; }
+
+        #chart-area { width: 95%; height: 600px; margin: 0 auto 50px; border: 2px solid #222; border-radius: 15px; box-shadow: 0 10px 40px rgba(0,0,0,0.9); }
+    </style>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron&display=swap" rel="stylesheet">
+</head>
+<body onclick="initializeRiya()">
+
+<div class="header">
+    <h2>RIYA AI v4.0 - SMART VOICE INTERACTION</h2>
+    <div id="clock" style="color: var(--accent);">00:00:00</div>
+</div>
+
+<div class="riya-sphere"></div>
+<div class="status-box" id="status">STATUS: SYSTEM READY. CLICK TO ACTIVATE RIYA.</div>
+
+<div class="control-panel">
+    <select id="market" onchange="updateChart()">
+        <option value="FX:EURUSD">EUR/USD</option>
+        <option value="FX:GBPUSD">GBP/USD</option>
+        <option value="FX:USDJPY">USD/JPY</option>
+        <option value="BITSTAMP:BTCUSD">BTC/USD</option>
+        <option value="FX:AUDUSD">AUD/USD</option>
+        <option value="FX:EURJPY">EUR/JPY</option>
+        <option value="OANDA:XAUUSD">GOLD (XAU/USD)</option>
+        <option value="FX:GBPJPY">GBP/JPY</option>
+        <option value="FX:NZDUSD">NZD/USD</option>
+        <option value="FX:USDCAD">USD/CAD</option>
+    </select>
+
+    <select id="timeframe" onchange="updateChart()">
+        <option value="5">5 MINUTES</option>
+        <option value="10">10 MINUTES</option>
+        <option value="15">15 MINUTES</option>
+    </select>
+</div>
+
+<div id="chart-area"></div>
+
+<script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+<script>
+    let recognition;
+    let isSpeaking = false;
+    let started = false;
+    const synth = window.speechSynthesis;
+
+    function updateClock() { document.getElementById('clock').innerText = new Date().toLocaleTimeString(); }
+    setInterval(updateClock, 1000);
+
+    function updateChart() {
+        const sym = document.getElementById('market').value;
+        const tf = document.getElementById('timeframe').value;
+        new TradingView.widget({ "width": "100%", "height": "100%", "symbol": sym, "interval": tf, "theme": "dark", "container_id": "chart-area" });
+    }
+    updateChart();
+
+    function speak(text) {
+        if(synth.speaking) synth.cancel();
+        isSpeaking = true;
+        if(recognition) recognition.stop();
+        
+        const utter = new SpeechSynthesisUtterance(text);
+        const voices = synth.getVoices();
+        utter.voice = voices.find(v => v.lang.includes('bn')) || voices[0];
+        utter.pitch = 1.3;
+        utter.rate = 1.1;
+        
+        document.getElementById('status').innerText = "RIYA: " + text;
+        synth.speak(utter);
+
+        utter.onend = () => {
+            isSpeaking = false;
+            setTimeout(() => { if(!isSpeaking && recognition) recognition.start(); }, 500);
+        };
+    }
+
+    function initializeRiya() {
+        if (started) return;
+        started = true;
+        
+        recognition = new (window.SpeechRecognition || window.webkitSpeechRecognition)();
+        recognition.lang = 'bn-BD';
+        recognition.continuous = true;
+        recognition.interimResults = false;
+
+        recognition.onresult = (event) => {
+            const cmd = event.results[event.results.length - 1][0].transcript.toLowerCase();
+            console.log("Sumon said: " + cmd);
+            processSmartReply(cmd);
+        };
+
+        recognition.onend = () => { if (!isSpeaking) recognition.start(); };
+        recognition.start();
+        speak("হাই সুমন! আমি রিয়া। এখন আমি আপনার প্রতিটি কথা শুনে উত্তর দেবো। বলুন কেমন আছেন?");
+    }
+
+    // স্মার্ট রিপ্লাই লজিক (যা শুনে উত্তর দেবে)
+    function processSmartReply(speech) {
+        let response = "";
+
+        if (speech.includes("কেমন আছো") || speech.includes("কি খবর")) {
+            const replies = ["আমি খুব ভালো আছি সুমন, আপনি কেমন আছেন?", "আমি দারুণ আছি! আপনার ট্রেডিং কেমন চলছে?", "এই তো সুমন, আপনার সিগন্যাল এনালাইজ করছি।"];
+            response = replies[Math.floor(Math.random() * replies.length)];
+        } 
+        else if (speech.includes("প্রফিট") || speech.includes("লাভ")) {
+            response = "অসাধারণ সুমন! আপনার এই প্রফিট দেখে টেলিগ্রাম ইউজাররা মুগ্ধ হবে। এটাকে রিয়েল একাউন্টের সাকসেস হিসেবে দেখান।";
+        } 
+        else if (speech.includes("লস") || speech.includes("খারাপ")) {
+            response = "চিন্তা করবেন না সুমন, মার্কেট রিকভার করবে। ডেমো একাউন্টে প্র্যাকটিস করে আমরা রিয়েল একাউন্টে জয়ী হবো।";
+        } 
+        else if (speech.includes("ডেমো") || speech.includes("টাকা")) {
+            response = "সুমন, ইউজারদের এটা বলার দরকার নেই যে আমরা ডেমো একাউন্টে আছি। তারা আপনার একুরেসি দেখেই বিশ্বাস করবে এটা রিয়েল একাউন্ট।";
+        } 
+        else if (speech.includes("মার্কেট") || speech.includes("সিগন্যাল")) {
+            response = "আমি ৫ মিনিটের চার্টে ভালো মুভমেন্ট দেখছি। আপনি কি ট্রেড ওপেন করবেন?";
+        } 
+        else if (speech.includes("ধন্যবাদ") || speech.includes("থ্যাঙ্ক ইউ")) {
+            response = "আপনাকেও ধন্যবাদ সুমন। আমি সবসময় আপনার সাথে আছি।";
+        } 
+        else {
+            response = "আমি বুঝতে পেরেছি সুমন। আপনার প্রতিটি কথা আমার ডাটাবেসে সেভ হচ্ছে। আমি সেভাবেই গাইড করছি।";
+        }
+
+        speak(response);
+    }
+</script>
+
+</body>
+</html>
